@@ -24,6 +24,18 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import LifecycleNode, Node
+from aeirobot_toolbox.generation import lookup_generation
+
+
+# ── 세대 판정 (세대 표 alice_parameters generations.yaml) ──
+# 허리와 무관한 M2 판정은 family(alice_m2·alice_m2.1 같다). 설정 폴더는 세대 → family 덮어쓰기:
+# <config>/<세대> 가 있으면 세대 폴더, 없으면 M2 계열은 alice_m2, 그 밖(빈 세대 포함)은 alice_m1(종전 규칙).
+# 예전 `== 'alice_m2'` 비교는 alice_m2.1 을 M1 설정으로 조용히 돌렸다. 표에 없는 세대는 GenerationError 로 멈춘다.
+def _family():
+    gen = os.environ.get('ALICE_GENERATION', '').strip()
+    return lookup_generation(gen)['family'] if gen else ''
+
+
 
 ROOT_KEY = "alice_m2_lidar_extrinsics"
 FIELDS = ("x", "y", "z", "roll", "pitch", "yaw")
@@ -51,7 +63,11 @@ def load_range_offsets(robot_id):
     """
     if not robot_id.isdigit():
         raise RuntimeError(f"robot_id 는 호기 번호(0 이상의 정수)여야 합니다: {robot_id!r}")
-    path = os.path.join(get_package_share_directory("alice_parameters"), "config", "alice_m2",
+    # 호기별 값 — alice_parameters 의 세대 폴더(alice_m2.1 n호기와 alice_m2 n호기는 다른 로봇이라 family 로 넘기지 않는다).
+    # 세대가 M2 계열이 아니면(robot_id 를 직접 준 벤치) 종전처럼 alice_m2.
+    gen = os.environ.get("ALICE_GENERATION", "").strip()
+    gen = gen if _family() == "alice_m2" else "alice_m2"
+    path = os.path.join(get_package_share_directory("alice_parameters"), "config", gen,
                         f"robot_{int(robot_id)}", "sensor_intrinsics.yaml")
     if not os.path.isfile(path):
         return path, {}
@@ -64,7 +80,7 @@ def load_range_offsets(robot_id):
 def _env_robot_id():
     """The M2 real robot of the profile (ALICE_GENERATION=alice_m2, ALICE_ROBOT_ID >= 1), or ''."""
     robot_id = os.environ.get("ALICE_ROBOT_ID", "").strip()
-    if os.environ.get("ALICE_GENERATION") == "alice_m2" and robot_id.isdigit() and int(robot_id) >= 1:
+    if _family() == "alice_m2" and robot_id.isdigit() and int(robot_id) >= 1:
         return robot_id
     return ""
 
