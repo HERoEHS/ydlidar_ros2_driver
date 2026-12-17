@@ -4,7 +4,12 @@ ydlidar_front/ydlidar_ros2_driver_node:
     frame_id: front_lidar_link  # the URDF link (alice_common m2_sensors.xacro)
     # Body occlusion in scan angles [deg]. 110 -> 112 (2026-10-07): the beam at 110.3 deg
     # grazed the body edge and gave a point 0.15 m away in 3-6 % of the scans, on both lidars.
-    ignore_array: "17,112"
+    # 17,112 -> 15.5,113.6, front only (2026-12-17, M2.1 robot 2 calibration bags): the cover edges
+    # still showed at both ends of the mask - 16-17 deg hit the right side cover 0.57 m away
+    # (0.5 points a scan) and 112-113 deg the front cover 0.46 m away (0.04 a scan), flickering
+    # inside the body. 15 and 114 deg already see the room beyond: nothing outside is lost.
+    # The SDK reads these as float degrees (split -> atof).
+    ignore_array: "15.5,113.6"
     baudrate: 230400
     lidar_type: 1
     device_type: 0
